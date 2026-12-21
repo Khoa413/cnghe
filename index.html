@@ -32,7 +32,7 @@ footer div{max-width:728px;margin:auto;display:flex;gap:12px;align-items:center}
 <svg viewBox="0 0 720 70" preserveAspectRatio="none" aria-hidden="true"></svg>
 <div class="tools">
 <button data-p="all" class="on">Cả đề</button><button data-p="mc">Phần I</button><button data-p="tf">Phần II</button>
-<label><input type="checkbox" id="mix" checked> Xáo cả đáp án</label><button id="again">Xáo đề</button></div>
+<label><input type="checkbox" id="mix" checked> Xáo cả đáp án</label><button id="again">Xáo đề</button><button id="orig">Thứ tự gốc</button></div>
 <section id="res" tabindex="-1"></section><div id="list"></div></main>
 <footer><div><span id="count"></span><progress id="bar"></progress><button class="main" id="go"></button></div></footer>
 <script>
@@ -40,17 +40,17 @@ const D={"mc": [{"n": 1, "q": "Hoạt động nào sau đây thuộc lĩnh vực
 const $=s=>document.querySelector(s),all=s=>[...document.querySelectorAll(s)];
 const esc=s=>s.replace(/&/g,'&amp;').replace(/</g,'&lt;');
 const shuf=a=>{a=[...a];for(let i=a.length-1;i>0;i--){const j=Math.random()*(i+1)|0;[a[i],a[j]]=[a[j],a[i]]}return a};
-let part='all',items=[],done=false,armed=false;
+let part='all',items=[],done=false,armed=false,raw=false;
 ['#e8b400','#16a05a','#dc3b45'].forEach((c,k)=>{let d='';for(let x=0;x<=720;x+=6)d+=(x?'L':'M')+x+' '+(35+30*Math.sin(x/240*2*Math.PI-k*2*Math.PI/3)).toFixed(1);$('svg').innerHTML+=`<path d="${d}" fill="none" stroke="${c}" stroke-width="2.5" vector-effect="non-scaling-stroke"/>`});
 function build(){
-const mix=$('#mix').checked;
-const mc=part=='tf'?[]:shuf(D.mc).map(x=>{const o=x.o.map((t,i)=>({t,ok:i==x.a}));return{...x,type:'mc',o:mix?shuf(o):o}});
-const tf=part=='mc'?[]:shuf(D.tf).map(x=>({...x,type:'tf',s:mix?shuf(x.s):x.s}));
+const mix=!raw&&$('#mix').checked,mixQ=a=>raw?a:shuf(a);$('#orig').classList.toggle('on',raw);
+const mc=part=='tf'?[]:mixQ(D.mc).map(x=>{const o=x.o.map((t,i)=>({t,ok:i==x.a}));return{...x,type:'mc',o:mix?shuf(o):o}});
+const tf=part=='mc'?[]:mixQ(D.tf).map(x=>({...x,type:'tf',s:mix?shuf(x.s):x.s}));
 items=[...mc,...tf];done=false;$('#res').style.display='none';
 let h='',last='';
 items.forEach((q,i)=>{
 if(q.type!=last){last=q.type;h+=`<h2>${last=='mc'?'Phần I. Chọn một đáp án đúng':'Phần II. Chọn đúng hoặc sai cho từng ý'}</h2>`}
-h+=`<section id="q${i}"><h3>Câu ${i+1}. ${esc(q.q)}</h3>`;
+h+=`<section id="q${i}"><h3>Câu ${raw&&q.type=='tf'?i+1-mc.length:i+1}. ${esc(q.q)}</h3>`;
 if(q.warn)h+=`<p class="note">${q.warn}</p>`;
 if(q.type=='mc')q.o.forEach((o,j)=>h+=`<label class="opt"><input type="radio" name="q${i}" value="${j}"><span><b>${'ABCD'[j]}.</b> ${esc(o.t)}</span></label>`);
 else q.s.forEach((s,j)=>h+=`<div class="st"><span>${'abcd'[j]}) ${esc(s[0])}</span><div><label><input type="radio" name="q${i}_${j}" value="1"> Đúng</label><label><input type="radio" name="q${i}_${j}" value="0"> Sai</label></div></div>`);
@@ -58,7 +58,7 @@ h+='</section>'});
 $('#list').innerHTML=h;update()}
 const val=n=>$(`[name="${n}"]:checked`)?.value;
 const answered=(q,i)=>q.type=='mc'?val('q'+i)!=null:q.s.every((_,j)=>val(`q${i}_${j}`)!=null);
-function update(){armed=false;const n=items.filter(answered).length;$('#count').textContent=n+'/'+items.length;$('#bar').max=items.length;$('#bar').value=n;$('#go').textContent=done?'Làm đề mới':'Nộp bài';$('#again').textContent='Xáo đề'}
+function update(){armed=false;const n=items.filter(answered).length;$('#count').textContent=n+'/'+items.length;$('#bar').max=items.length;$('#bar').value=n;$('#go').textContent=done?'Làm lại':'Nộp bài';$('#again').textContent='Xáo đề';$('#orig').textContent='Thứ tự gốc'}
 function grade(){
 let pts=0,max=0,a=0,b=0,c=0,d=0;
 items.forEach((q,i)=>{const box=$('#q'+i);
@@ -80,6 +80,8 @@ if(miss>=0&&!armed){armed=true;$('#go').textContent=`Còn ${items.filter((q,i)=>
 let sure=false;
 const guard=(btn,fn)=>{if(!done&&!sure&&$('#list input:checked')){sure=true;const t=btn.textContent;btn.textContent='Bấm lại để xóa bài';setTimeout(()=>{sure=false;btn.textContent=t},3000);return}sure=false;fn()};
 all('[data-p]').forEach(x=>x.onclick=()=>guard(x,()=>{part=x.dataset.p;all('[data-p]').forEach(y=>{y.classList.toggle('on',y==x);y.textContent={all:'Cả đề',mc:'Phần I',tf:'Phần II'}[y.dataset.p]});fresh()}));
-$('#again').onclick=e=>guard(e.target,fresh);
+$('#again').onclick=e=>guard(e.target,()=>{raw=false;fresh()});
+$('#orig').onclick=e=>guard(e.target,()=>{raw=true;fresh()});
 build();
 </script></body></html>
+
